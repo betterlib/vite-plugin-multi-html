@@ -1,0 +1,125 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Bump (patch, minor, major, prerelease) or explicit version
+        type: string
+        required: true
+        default: patch
+      preid:
+        description: Optional prerelease identifier (lowercase letters)
+        type: string
+      dist_tag:
+        description: Optional npm dist-tag override
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The release is pushed and created as betterlib-bot.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - id: install
+        uses: ./.github/actions/install
+        with:
+          node-version: "24"
+      - id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          PREID: ${{ inputs.preid }}
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: npm run release:version
+      - id: prepare
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          RETRY: ${{ steps.version.outputs.retry }}
+        run: |
+          set -euo pipefail
+          if [[ $RETRY == true ]]; then
+            expected=${TAG#v}
+            tagged=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+            if [[ $tagged != "$(git rev-parse HEAD)" ]]; then
+              git switch --detach "$tagged"
+              echo 'changed_ref=true' >> "$GITHUB_OUTPUT"
+            fi
+            if [[ $(node -p 'require("./package.json").version') != "$expected" ]]; then
+              echo "package.json at $TAG does not match the tag." >&2
+              exit 1
+            fi
+          else
+            npm version "$TAG" --no-git-tag-version --allow-same-version --ignore-scripts
+          fi
+      - if: steps.prepare.outputs.changed_ref == 'true'
+        id: retry-install
+        uses: ./.github/actions/install
+        with:
+          node-version: "24"
+      - run: npm run verify
+      - if: steps.version.outputs.retry == 'false'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          BOT_ID="$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git add -- package.json
+          if git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
+            git add -- package-lock.json
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "release: $TAG"
+          fi
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+      - env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+          DIST_TAG: ${{ steps.version.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          path=$(node -p 'const p = require("./package.json"); encodeURIComponent(p.name) + "/" + p.version')
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 30 "https://registry.npmjs.org/$path")
+          case "$status" in
+            200) echo 'This version is already published.' ;;
+            404) npm publish --access public --provenance --ignore-scripts --tag "$DIST_TAG" ;;
+            *) printf 'npm registry lookup failed (HTTP %s).\n' "$status" >&2; exit 1 ;;
+          esac
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            exit 0
+          fi
+
+          flags=(--verify-tag --generate-notes)
+          if [[ $PRERELEASE == true ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" "${flags[@]}"
