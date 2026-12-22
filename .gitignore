@@ -1,1 +1,7 @@
-node_modules
+.private/
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+test/.tmp/

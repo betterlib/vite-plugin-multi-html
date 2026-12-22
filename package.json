@@ -1,26 +1,112 @@
 {
   "name": "vite-plugin-multi-html",
   "version": "1.0.0",
-  "description": "Vite plugin for multi-page HTML.",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "description": "Put HTML files under Vite's root and they become pages. Multi-page HTML with variables, partials and clean URLs, no config needed.",
+  "keywords": [
+    "vite",
+    "vite-plugin",
+    "html",
+    "mpa",
+    "multi-page",
+    "multiple-pages",
+    "static-site",
+    "clean-urls",
+    "partials",
+    "include",
+    "template",
+    "vite-plugin-html"
+  ],
+  "homepage": "https://github.com/betterlib/vite-plugin-multi-html#readme",
+  "bugs": {
+    "url": "https://github.com/betterlib/vite-plugin-multi-html/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/otoneko1102/vite-plugin-multi-html.git"
+    "url": "git+https://github.com/betterlib/vite-plugin-multi-html.git"
   },
-  "keywords": [
-    "vite",
-    "plugin"
-  ],
+  "license": "MIT",
   "author": "otoneko.",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/otoneko1102/vite-plugin-multi-html/issues"
+  "type": "module",
+  "sideEffects": false,
+  "main": "dist/index.cjs",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./compat": {
+      "import": {
+        "types": "./dist/compat.d.mts",
+        "default": "./dist/compat.mjs"
+      },
+      "require": {
+        "types": "./dist/compat.d.cts",
+        "default": "./dist/compat.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
-  "homepage": "https://github.com/otoneko1102/vite-plugin-multi-html#readme",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:package": "node scripts/smoke.mjs",
+    "test:release": "node --test scripts/release/next-version.test.js",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "check": "prettier --write . && eslint --fix .",
+    "ci": "prettier --check . && eslint .",
+    "verify": "npm run ci && npm run typecheck && npm test && npm run test:release && npm run build && npm run test:package",
+    "prepublishOnly": "npm run build",
+    "release:version": "node scripts/release/next-version.js"
+  },
+  "peerDependencies": {
+    "ejs": "^3.1.6 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0",
+    "html-minifier-terser": "^6.1.0 || ^7.0.0",
+    "vite": "^6.0.0 || ^7.0.0 || ^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "ejs": {
+      "optional": true
+    },
+    "html-minifier-terser": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@types/node": "^24.3.1"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "ejs": "^7.0.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "html-minifier-terser": "^7.2.0",
+    "prettier": "^3.10.3",
+    "semver": "^7.8.6",
+    "tsdown": "^0.23.11",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
+    "vite-lowest": "npm:vite@6.0.0",
+    "vitest": "^5.1.2"
   }
 }

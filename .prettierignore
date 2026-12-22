@@ -1,0 +1,6 @@
+dist
+coverage
+package-lock.json
+*.md
+test/fixtures
+test/.tmp
