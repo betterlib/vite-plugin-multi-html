@@ -77,6 +77,8 @@ These files are not pages:
 - Anything in `node_modules`, `.git`, `build.outDir` or `publicDir`.
 - Files in a directory named `partials`, and files or directories whose name starts with `_`. They are listed in one warning, so that a page never disappears without a word. Match them with `exclude` to silence it.
 
+Vite's dev server still answers with such a file when you open its path. The build does not contain it, so the plugin logs a warning.
+
 If the root is also your repository root, other tools may leave HTML there, for example coverage reports. Exclude them, or move your pages into their own directory:
 
 ```ts vite.config.ts
@@ -411,7 +413,7 @@ To keep v1's file names and links, set `cleanUrls: false`.
 
 - Node.js 22.12 or later
 - Vite 6, 7 or 8. The tests run on the lowest and the latest version
-- ESM and CommonJS, both with types
+- ESM and CommonJS, both with types. With `require`, use `const { default: multiHtml } = require("vite-plugin-multi-html")`
 
 How it works inside is described in [docs/DESIGN.md](https://github.com/betterlib/vite-plugin-multi-html/blob/main/docs/DESIGN.md).
 
