@@ -12,7 +12,10 @@
     "noEmit": true,
     "declaration": true,
     "isolatedModules": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "vite-plugin-multi-html": ["./src/index.ts"]
+    }
   },
   "include": ["src", "test", "tsdown.config.ts", "vitest.config.ts"]
 }
