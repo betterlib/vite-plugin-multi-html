@@ -94,6 +94,31 @@ it("warns about a link that only dev and preview can redirect", async () => {
   }
 });
 
+it("serves pages whose name starts with @", async () => {
+  const site = createSite({ "@me.html": page("page:me") });
+  const config = { plugins: [multiHtml()] };
+  const dev = await startDev(site, config);
+  await buildSite(site, config);
+  for (const server of [dev, await startPreview(site, config)]) {
+    expect((await server.get("/@me/")).text).toContain("page:me<");
+    expect((await server.get("/@me")).location).toBe("/@me/");
+  }
+});
+
+it("warns when dev serves an HTML file that is not a page", async () => {
+  const site = createSite({ ...FILES, "drafts/idea.html": page("draft") });
+  const dev = await startDev(site, {
+    plugins: [multiHtml({ ...options(true), exclude: "drafts/**" })],
+  });
+  await dev.get("/");
+  await dev.get("/missing.html");
+  expect(dev.warnings()).toEqual([]);
+  await dev.get("/drafts/idea.html");
+  await dev.get("/drafts/idea");
+  expect(dev.warnings()).toHaveLength(1);
+  expect(dev.warnings()[0]).toContain("/drafts/idea.html is not a page");
+});
+
 it("does not answer unknown URLs with a page unless appType says so", async () => {
   const site = createSite(FILES);
   const mpa = await startDev(site, { plugins: [multiHtml(options(true))] });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { HotPayload } from "vite";
 import multiHtml, { type Page } from "../src/index";
 import { buildSite, createSite, references, startDev } from "./helpers";
@@ -136,6 +136,29 @@ describe("partials", () => {
     expect(await settled("/other/index.html")).not.toContain(
       "/guide/setup/index.html"
     );
+  });
+
+  it("rebuilds in watch mode when a partial changes", async () => {
+    const site = createSite({
+      "index.html": '<%- include("_part") %>',
+      "_part.html": "one",
+    });
+    const { output } = await buildSite(site, {
+      plugins: [multiHtml()],
+      build: { watch: {} },
+    });
+    const watcher = output as { close: () => Promise<void> };
+    onTestFinished(() => watcher.close());
+    const isBuilt = (text: string) =>
+      vi.waitFor(() => expect(site.read("dist/index.html")).toContain(text), {
+        timeout: 10_000,
+        interval: 100,
+      });
+    await isBuilt("one");
+    // The watcher starts after the first build, and a change before that is missed.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    site.write("_part.html", "two");
+    await isBuilt("two");
   });
 
   it("reloads a page when its missing partial is created", async () => {
