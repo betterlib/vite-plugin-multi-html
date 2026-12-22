@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createHtmlPlugin, type HtmlPluginOptions } from "../src/compat";
+import { readEnvFiles } from "../src/compat/env";
 import {
   buildSite,
   createSite,
@@ -248,7 +249,7 @@ describe("listed pages", () => {
       {
         "app/src/main.ts": SCRIPTS["src/main.ts"],
         "views/home.html":
-          '<html><body><h1><%= title %></h1><img src="img/logo.svg"></body></html>',
+          '<html><body><h1><%= title %></h1><img src="img/logo.svg"><meta property="og:image" content="img/logo.svg"><meta name="description" content="img/logo.svg"></body></html>',
         "views/img/logo.svg": FILES["templates/logo.svg"],
       },
       { onWorkingDrive: true }
@@ -274,6 +275,8 @@ describe("listed pages", () => {
       expect.stringMatching(/^\/assets\/.+\.js$/),
       expect.stringMatching(/^\/assets\/logo-.+\.svg$/),
     ]);
+    expect(html).toMatch(/property="og:image" content="\/assets\/logo-/);
+    expect(html).toContain('name="description" content="img/logo.svg"');
     const dev = await startDev(site, config);
     const page = await dev.get("/home/");
     expect(page.text).toContain("<h1>Outside</h1>");
@@ -283,6 +286,30 @@ describe("listed pages", () => {
         200,
       ]);
     }
+  });
+
+  it("does not confuse a template outside root with a file next to publicDir", async () => {
+    const site = createSite({
+      "views/home.html": "<p>outside</p>",
+      "app/views/home.html": "<p>unrelated</p>",
+      "app/public/robots.txt": "",
+    });
+    const pages = [{ filename: "home.html", template: "../views/home.html" }];
+    await buildSite(site, { ...plain({ pages }), root: "app" });
+    expect(site.read("app/dist/home.html")).toContain("outside");
+  });
+
+  it("uses index.html for an omitted filename and template", async () => {
+    const site = createSite({
+      "index.html": "<p>from index</p>",
+      "other.html": "<p>from other</p>",
+    });
+    await buildSite(
+      site,
+      plain({ pages: [{ filename: "a.html" }, { template: "other.html" }] })
+    );
+    expect(site.list("dist")).toEqual(["a.html", "index.html"]);
+    expect(site.read("dist/index.html")).toContain("from other");
   });
 
   it("adds discovered pages only with discoverPages", async () => {
@@ -442,6 +469,15 @@ describe(".env files", () => {
     const { warnings } = await buildSite(site, plain({ env: false }));
     expect(site.read("dist/index.html")).toContain("<p>undefined</p>");
     expect(warnings).toEqual([]);
+  });
+
+  it("are not read with envDir: false", () => {
+    const site = createSite(FILES);
+    const config = { root: site.directory, mode: "production" };
+    const read = (envDir: string | false) =>
+      readEnvFiles({ ...config, envDir });
+    expect(read(site.directory)).toHaveProperty("SECRET_TOKEN");
+    expect(read(false)).toEqual({});
   });
 
   it("loses to inject.data", async () => {
