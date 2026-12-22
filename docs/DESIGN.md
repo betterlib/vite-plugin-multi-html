@@ -208,7 +208,9 @@ From low to high priority: `config.env`, `config.define`, `.env` files, `inject.
 
 ### Templates outside `root`
 
-Vite cannot emit HTML for a source outside `root`. Such a template is built under a virtual ID at its output path, with its relative asset references re-based to it. In dev it is served through `/@fs/`, so `server.fs.allow` must cover it. Relative imports inside an inline module script of such a template are not re-based and should start with `/`.
+Vite cannot emit HTML for a source outside `root`. Such a template is built under a virtual ID at its output path, with its relative asset references re-based to it. In dev it is served through `/@fs/`, so `server.fs.allow` must cover it. On Windows, Vite serves static assets through `/@fs/` only from the drive of the working directory, so such a template and its images should be on the same drive. Relative imports inside an inline module script of such a template are not re-based and should start with `/`.
+
+A template in `publicDir` works, but Vite also copies the unrendered file to the output. This is the same with the original, and the README recommends another directory.
 
 ### History fallback
 
@@ -216,4 +218,18 @@ Only for a single page without `discoverPages`, and only if `appType` is not set
 
 ## Package
 
-ESM and CJS builds with separate type definitions for `.` and `./compat`. There is no top-level `await` and no `import.meta`. The tests load both formats from a packed tarball.
+ESM and CJS builds with separate type definitions for `.` and `./compat`. There is no top-level `await` and no `import.meta`. `scripts/smoke.mjs` packs the package, installs it next to the lowest and the latest Vite, and loads both formats and their types. Vite 6 types its CommonJS entry as `any`, so the plugin's `.d.cts` files cannot be checked against Vite's `Plugin` type there.
+
+`package.json` keeps the last published version. The release workflow sets the new one.
+
+## Tests
+
+| Files | What they check |
+| --- | --- |
+| `src/*.test.ts` | The scanner and the template engine, without Vite |
+| `test/*.test.ts` | Builds, dev servers and preview servers on Vite 6.0 and the latest Vite |
+| `test/routes-app.test.ts` | A five-page app with `root: "routes"`, `base: "./"` and shared variables |
+| `test/readme.test.ts` | The examples in the README. Code fences that name a file are built, and shown outputs and errors are compared |
+| `scripts/smoke.mjs` | The packed package |
+
+The tooling needs a newer Node.js than the package, so CI builds on Node.js 24 before it runs the tests on 22.12.
