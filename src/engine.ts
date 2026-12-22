@@ -538,21 +538,22 @@ export const createEngine = ({
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
-        for (const { path: emittedPath, outputPath, isInRoot } of site.pages) {
-          if (!isInRoot || emittedPath === outputPath) continue;
-          const asset = bundle[emittedPath];
-          if (asset?.type !== "asset") continue;
+        const renamed = site.pages.flatMap(({ path, outputPath, isInRoot }) => {
+          const asset = bundle[path];
+          const isRenamed = isInRoot && path !== outputPath;
+          return isRenamed && asset?.type === "asset"
+            ? [{ path, outputPath, source: asset.source }]
+            : [];
+        });
+        // All old names are removed first, because a page may take the old name of another page.
+        for (const { path } of renamed) delete bundle[path];
+        for (const { path, outputPath, source } of renamed) {
           if (bundle[outputPath]) {
             throw pluginError(
-              `${emittedPath} is written to ${outputPath}, but another plugin already emits that file.`
+              `${path} is written to ${outputPath}, but another plugin already emits that file.`
             );
           }
-          delete bundle[emittedPath];
-          this.emitFile({
-            type: "asset",
-            fileName: outputPath,
-            source: asset.source,
-          });
+          this.emitFile({ type: "asset", fileName: outputPath, source });
         }
       },
     },

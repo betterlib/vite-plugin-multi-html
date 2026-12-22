@@ -36,6 +36,32 @@ const entryCode = (site: ReturnType<typeof createSite>, html: string) => {
   return script ? site.read(`dist${script}`) : undefined;
 };
 
+it.each([
+  ["index.html", "main.html"],
+  ["main.html", "index.html"],
+])("lets pages take each other's names (%s listed first)", async (...order) => {
+  const site = createSite({
+    "index.html": "<p>from index</p>",
+    "main.html": "<p>from main</p>",
+  });
+  const swapped: Record<string, string> = {
+    "index.html": "main.html",
+    "main.html": "index.html",
+  };
+  await buildSite(
+    site,
+    plain({
+      pages: order.map((template) => ({
+        template,
+        filename: swapped[template],
+      })),
+    })
+  );
+  expect(site.list("dist")).toEqual(["index.html", "main.html"]);
+  expect(site.read("dist/index.html")).toContain("from main");
+  expect(site.read("dist/main.html")).toContain("from index");
+});
+
 describe("a single page", () => {
   it("replaces module scripts with entry and renders data and tags", async () => {
     const site = createSite({ "index.html": TEMPLATE, ...SCRIPTS });
