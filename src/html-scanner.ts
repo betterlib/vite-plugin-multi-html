@@ -41,24 +41,26 @@ const ELEMENT_PLACES = new Map<string, Place>([
   ["textarea", "escapable"],
 ]);
 
-const TAG_NAME = /<(\/?)([a-zA-Z][^\s/>]*)/y;
+const TAG_NAME = /<(\/?)([a-zA-Z][^\s/><]*)/y;
 const WHITESPACE = /\s/;
 
 const readTemplateToken = (
   html: string,
   start: number,
-  place: Place
+  place: Place,
+  limit: number
 ): PlaceholderToken | EscapeToken => {
   if (html.startsWith("<%%", start)) {
     return { kind: "escape", place, start, end: start + 3 };
   }
   const close = html.indexOf("%>", start + 2);
+  const closed = close !== -1 && close + 2 <= limit;
   return {
     kind: "placeholder",
     place,
     start,
-    end: close === -1 ? html.length : close + 2,
-    closed: close !== -1,
+    end: closed ? close + 2 : limit,
+    closed,
   };
 };
 
@@ -78,8 +80,8 @@ export function* scanHtml(
 
   const atTemplate = () => template && html.startsWith("<%", position);
 
-  function* readTemplate(place: Place) {
-    const token = readTemplateToken(html, position, place);
+  function* readTemplate(place: Place, limit = html.length) {
+    const token = readTemplateToken(html, position, place, limit);
     position = token.end;
     yield token;
   }
@@ -163,9 +165,9 @@ export function* scanHtml(
       const next = html.indexOf("<%", position);
       if (next === -1 || next >= contentEnd) break;
       position = next;
-      yield* readTemplate(place);
+      yield* readTemplate(place, contentEnd);
     }
-    position = Math.max(position, contentEnd);
+    position = contentEnd;
   }
 
   while (position < html.length) {

@@ -88,6 +88,7 @@ Dev and preview use the same function. Dev asks the page list whether an output 
 - Redirects are `302` with `Cache-Control: no-store`, and keep the query.
 - The alternative was to serve the page directly at every alias. It was rejected because `/account` and `/account/` resolve relative links differently, and because Vite's client only reloads a page whose URL matches the file it is told about.
 - `/account.html` does not exist in the build output, so a static host answers 404 there. Dev and preview log a warning when they redirect it, so that such a link is noticed before deployment.
+- Vite's dev server answers with any HTML file under `root`, also when it is not a page. The build does not contain such a file, so dev logs a warning.
 - Requests that match `server.proxy` or `preview.proxy`, module requests (`?import`, `?html-proxy`) and non-GET requests are left alone.
 
 In dev the middleware only rewrites `req.url` to the source file. Vite then reads the file, runs `transformIndexHtml` and sends the response, so the HMR client and other plugins are kept.
@@ -96,7 +97,7 @@ In dev the middleware only rewrites `req.url` to the source file. Vite then read
 
 ### Collisions
 
-These are errors in dev and build: two pages with the same output, a page whose output or source path exists in `publicDir`, and a renamed page whose output name is already used in the bundle. The source path counts because Vite's public middleware would answer the rewritten dev request.
+These are errors in dev and build: two pages with the same output, a page whose output or source path exists in `publicDir`, and a renamed page whose output name is already used in the bundle. The source path counts because Vite's public middleware would answer the rewritten dev request. The check runs for every navigation in dev, so it reads the names in `publicDir` once and only looks for files under a name that a page shares.
 
 ### Relative asset references
 
@@ -104,7 +105,7 @@ With `cleanUrls`, `account.html` is served one level deeper than it is stored. V
 
 In dev only, relative asset references are therefore rewritten to the root-based path of the same source file. Vite does the same for its own `index.html` fallback.
 
-- Only the attributes that Vite's build resolves are touched. `<a href>`, forms and iframes are not.
+- Only the attributes that Vite's build resolves are touched, including the image, audio and video URLs in `<meta>`. `<a href>`, forms and iframes are not. Attributes added with `html.additionalAssetSources` are not known to the plugin.
 - A reference is rewritten only if the file exists relative to the source, which is also Vite's build condition.
 - A relative asset reference that does not exist relative to the source stays as it is, and is reported once in dev and build when the page's depth changes, because the browser will resolve it from the new URL.
 
@@ -174,6 +175,8 @@ Errors name the file and line where the placeholder is written, also when it is 
 
 Each page remembers the partials it used, including one that failed to load. When a page or one of its partials changes, a full reload is sent for the output path of every affected page. Vite's own message uses the source path, which its client does not match with `/account/`.
 
+In `vite build --watch`, partials are registered in a `transform` hook that runs after Vite has rendered the page. With Rollup (Vite 6 and 7) it is not enough to watch the files, because an unchanged page would come from the module cache.
+
 A `variables` function is treated as a pure function of `page`. Files that it reads are not watched.
 
 ## Compatibility layer
@@ -185,6 +188,7 @@ A `variables` function is treated as a pure function of `page`. Files that it re
 | Single page | `template` defaults to `index.html`, and the output is `index.html` |
 | `entry` | A path from `root`. `src/main.ts`, `./src/main.ts` and `/src/main.ts` are the same |
 | `entry` omitted | The original README names `src/main.ts` as the default, but its code injects nothing. The template's own module scripts are kept. `/src/main.ts` is added only when a single page has no module script and that file exists |
+| `pages[].filename` or `template` omitted | `index.html`, as in the original |
 | `pages[].entry` omitted | The top-level `entry` is used, as in the original |
 | One template for several pages | Error. It did not work in the original build either |
 | `pages` with `inject` | `inject` is ignored by the listed pages, as in the original, and a warning says so |
@@ -198,7 +202,7 @@ All `<script type="module">` elements outside comments are removed, inline ones 
 
 From low to high priority: `config.env`, `config.define`, `.env` files, `inject.data`.
 
-`.env` files are read for all keys, not only those with a public prefix. Keys that do not match `envPrefix` are listed in one warning by name, never by value. `env: false` turns this off. Files are searched from `envDir` upwards to the working directory, and the first directory with a matching file is used. Only keys that are written in these files are passed on, so the rest of `process.env` does not leak into templates.
+`.env` files are read for all keys, not only those with a public prefix. Keys that do not match `envPrefix` are listed in one warning by name, never by value. `env: false` turns this off, and so does Vite's `envDir: false`. Files are searched from `envDir` upwards to the working directory, and the first directory with a matching file is used. Only keys that are written in these files are passed on, so the rest of `process.env` does not leak into templates.
 
 `filename` and `root` are set for EJS, so relative and `/` includes work. `inject.ejsOptions` can override everything. EJS is loaded only if the template contains an opening delimiter.
 

@@ -4,7 +4,7 @@ const isMissing = (error: unknown, name: string) =>
   error instanceof Error &&
   "code" in error &&
   ["ERR_MODULE_NOT_FOUND", "MODULE_NOT_FOUND"].includes(String(error.code)) &&
-  error.message.includes(name);
+  error.message.includes(`'${name}'`);
 
 /** Returns undefined only if the package itself is not installed. */
 export const loadOptionalPeer = async <Module>(

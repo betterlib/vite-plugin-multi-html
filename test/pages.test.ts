@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
+import * as vite from "vite";
 import multiHtml from "../src/index";
 import { buildSite, createSite, startDev } from "./helpers";
 
@@ -182,6 +183,36 @@ describe("existing build input", () => {
     });
     expect(site.list("dist")).toEqual(["admin.mjs"]);
   });
+});
+
+it("adds pages only to the client when an app builds several environments", async () => {
+  const site = createSite({
+    "index.html": "<p>home</p>",
+    "about.html": "<p>about</p>",
+    "server.js": "export default 1",
+  });
+  const builder = await vite.createBuilder({
+    root: site.directory,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [multiHtml()],
+    builder: {},
+    environments: {
+      ssr: {
+        build: {
+          outDir: "dist/server",
+          rollupOptions: { input: path.join(site.directory, "server.js") },
+        },
+      },
+    },
+  });
+  await builder.build(builder.environments.client);
+  await builder.build(builder.environments.ssr);
+  expect(site.list("dist")).toEqual([
+    "about/index.html",
+    "index.html",
+    expect.stringMatching(/^server\/server\.m?js$/),
+  ]);
 });
 
 describe("collisions", () => {

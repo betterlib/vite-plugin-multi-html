@@ -25,10 +25,18 @@ export type InjectOptions = {
 };
 
 export type PageOptions = {
-  /** Output path relative to `build.outDir`, for example `admin/index.html`. */
-  filename: string;
-  /** Template path relative to Vite's root. It may be outside the root. */
-  template: string;
+  /**
+   * Output path relative to `build.outDir`, for example `admin/index.html`.
+   *
+   * @default "index.html"
+   */
+  filename?: string;
+  /**
+   * Template path relative to Vite's root. It may be outside the root.
+   *
+   * @default "index.html"
+   */
+  template?: string;
   /** Module script for this page, from Vite's root. Defaults to the top-level `entry`. */
   entry?: string;
   injectOptions?: InjectOptions;

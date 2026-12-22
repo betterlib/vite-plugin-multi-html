@@ -27,7 +27,12 @@ const findEnvDirectory = (start: string, mode: string): string | undefined => {
 };
 
 /** Reads every variable that is written in the `.env` files, whatever its prefix. */
-export const readEnvFiles = ({ envDir, root, mode }: ResolvedConfig) => {
+export const readEnvFiles = ({
+  envDir,
+  root,
+  mode,
+}: Pick<ResolvedConfig, "envDir" | "root" | "mode">) => {
+  if (envDir === false) return {};
   const directory = findEnvDirectory(path.resolve(envDir || root), mode);
   if (directory === undefined) return {};
   const keys = new Set(

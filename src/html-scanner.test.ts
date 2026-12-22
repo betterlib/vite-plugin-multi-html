@@ -56,6 +56,16 @@ describe("scanHtml", () => {
       "<script/><%= a %></script>",
       ["raw:<%= a %>"],
     ],
+    [
+      "a tag name",
+      "<h<%= a %>>x</h<%= b %>>",
+      ["attribute:<%= a %>", "attribute:<%= b %>"],
+    ],
+    [
+      "an unclosed <% in a script",
+      "<script>a <%b</script><%= c %>",
+      ["raw:<%b", "text:<%= c %>"],
+    ],
     ["a comparison in text", "1 < 2 <%= a %>", ["text:<%= a %>"]],
   ])("handles %s", (_label, html, expected) => {
     expect(placeholders(html)).toEqual(expected);

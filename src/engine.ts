@@ -96,6 +96,9 @@ const createSite = (sources: readonly PageSource[] = [], root = "") => {
 
 const MODULE_QUERY = /[?&](?:html-proxy|import)(?:[&=]|$)/;
 
+/** Vite's own paths, and forms that would leave the directory they are looked up in. */
+const NOT_A_PAGE_PATH = /^\/(?:@(?:vite|id|fs)\/|\/)|\\|\0/;
+
 const isFile = (file: string) =>
   statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 
@@ -142,7 +145,7 @@ const parseNavigation = (
       return undefined;
     }
   })();
-  if (pathname === undefined || /^\/[@/\\]|\\|\0/.test(pathname)) {
+  if (pathname === undefined || NOT_A_PAGE_PATH.test(pathname)) {
     return undefined;
   }
   const lastSegment = pathname.slice(pathname.lastIndexOf("/") + 1);
@@ -233,6 +236,19 @@ export const createEngine = ({
     path.posix.dirname(page.path) !== path.posix.dirname(page.outputPath);
 
   const warn = (message: string) => config.logger.warnOnce(prefixed(message));
+
+  /** Vite's dev server answers with any HTML file under root, but the build only has pages. */
+  const warnIfNotAPage = (pathname: string) => {
+    const served = [pathname, `${pathname}.html`, `${pathname}index.html`].find(
+      (candidate) =>
+        candidate.endsWith(".html") && isFile(path.join(config.root, candidate))
+    );
+    if (served) {
+      warn(
+        `${served} is not a page. Vite serves the file in dev, but the build will not contain it.`
+      );
+    }
+  };
 
   const rebaseReferences = (html: string, source: SitePage) => {
     const { root } = config;
@@ -428,11 +444,14 @@ export const createEngine = ({
       server.middlewares.use(
         createNavigationMiddleware({
           proxy: config.server.proxy,
-          resolve: (pathname) =>
-            resolveUrl(pathname, {
+          resolve: (pathname) => {
+            const resolution = resolveUrl(pathname, {
               cleanUrls,
               exists: (outputPath) => site.byOutput.has(outputPath),
-            }),
+            });
+            if (!resolution) warnIfNotAPage(pathname);
+            return resolution;
+          },
           onPage: (req, outputPath, search) => {
             const page = site.byOutput.get(outputPath);
             if (!page) return;
@@ -528,11 +547,18 @@ export const createEngine = ({
       }
     },
 
-    buildEnd() {
-      if (!this.meta.watchMode || config.command !== "build") return;
-      for (const files of dependencies.values()) {
-        for (const file of files) this.addWatchFile(file);
-      }
+    // Runs after Vite has rendered the page. Rollup only renders an unchanged page again for files added here.
+    transform: {
+      order: "post",
+      filter: { id: /\.html$/ },
+      handler(_code, id) {
+        // Vite 6.0 ignores the filter and calls this for every module.
+        if (config.command !== "build" || !id.endsWith(".html")) return;
+        const page = findPage(id);
+        for (const file of dependencies.get(page?.file ?? "") ?? []) {
+          this.addWatchFile(file);
+        }
+      },
     },
 
     generateBundle: {

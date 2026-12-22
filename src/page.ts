@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { normalizePath } from "vite";
 import { pluginError } from "./messages";
@@ -59,12 +59,20 @@ export const createPage = (
   };
 };
 
+const firstSegment = (file: string) => file.split("/", 1)[0].toLowerCase();
+
 export const assertNoCollisions = (
   sources: readonly PageSource[],
   { root, publicDir }: { root: string; publicDir: string | undefined }
 ) => {
   const display = (file: string) => normalizePath(path.relative(root, file));
   const byOutput = new Map<string, PageSource>();
+  // This runs for every navigation in dev, so most pages are ruled out without a file system call.
+  const publicNames = new Set(
+    publicDir !== undefined && existsSync(publicDir)
+      ? readdirSync(publicDir).map(firstSegment)
+      : []
+  );
   for (const source of sources) {
     const { file, outputPath } = source;
     const other = byOutput.get(outputPath);
@@ -77,6 +85,7 @@ export const assertNoCollisions = (
 
     if (publicDir === undefined) continue;
     for (const taken of new Set([outputPath, display(file)])) {
+      if (!publicNames.has(firstSegment(taken))) continue;
       const publicFile = normalizePath(path.join(publicDir, taken));
       if (publicFile !== file && existsSync(publicFile)) {
         throw pluginError(

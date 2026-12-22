@@ -29,8 +29,9 @@ export type {
 } from "./compat/options";
 
 const DEFAULT_ENTRY = "/src/main.ts";
+const DEFAULT_PAGE = "index.html";
 
-type ListedPage = PageOptions & { file: string };
+type ListedPage = PageOptions & { file: string; filename: string };
 
 const resolveTemplate = (root: string, template: string) => {
   const fromRoot = path.join(root, template);
@@ -57,14 +58,15 @@ const parseFilename = (filename: string) => {
 const listPages = (root: string, pages: readonly PageOptions[]) => {
   const listed: ListedPage[] = [];
   for (const page of pages) {
-    const file = resolveTemplate(root, page.template);
+    const { filename = DEFAULT_PAGE, template = DEFAULT_PAGE } = page;
+    const file = resolveTemplate(root, template);
     const other = listed.find((candidate) => candidate.file === file);
     if (other) {
       throw pluginError(
-        `The template "${page.template}" is used by both ${other.filename} and ${page.filename}. Give each page its own template, and share the common part with an EJS include.`
+        `The template "${template}" is used by both ${other.filename} and ${filename}. Give each page its own template, and share the common part with an EJS include.`
       );
     }
-    listed.push({ ...page, file, filename: parseFilename(page.filename) });
+    listed.push({ ...page, file, filename: parseFilename(filename) });
   }
   return listed;
 };
@@ -106,7 +108,7 @@ export const createHtmlPlugin = (options: HtmlPluginOptions = {}): Plugin[] => {
   const {
     pages = [],
     entry,
-    template = "index.html",
+    template = DEFAULT_PAGE,
     inject = {},
     minify,
     env = true,
@@ -115,19 +117,17 @@ export const createHtmlPlugin = (options: HtmlPluginOptions = {}): Plugin[] => {
   } = options;
   assertInjectOptions("inject", inject);
   for (const page of pages) {
-    assertKnownOptions(`the page ${page.filename}`, page, PAGE_OPTION_NAMES, {
+    const { filename = DEFAULT_PAGE } = page;
+    assertKnownOptions(`the page ${filename}`, page, PAGE_OPTION_NAMES, {
       inject: 'Use "injectOptions".',
       data: 'Use "injectOptions.data".',
     });
-    assertInjectOptions(
-      `injectOptions of ${page.filename}`,
-      page.injectOptions
-    );
+    assertInjectOptions(`injectOptions of ${filename}`, page.injectOptions);
   }
 
   const isSinglePage = pages.length === 0;
   const pageOptions = isSinglePage
-    ? [{ filename: "index.html", template, injectOptions: inject }]
+    ? [{ template, injectOptions: inject }]
     : pages;
   let listed: ListedPage[] = [];
   let envData: Record<string, string> | undefined;

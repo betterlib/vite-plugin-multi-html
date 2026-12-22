@@ -107,8 +107,8 @@ const baseConfig = (
 
 export const buildSite = async (site: Site, config: SiteConfig) => {
   const { logger, texts } = createRecorder();
-  await vite.build(baseConfig(site, config, logger));
-  return { warnings: texts("warn"), infos: texts("info") };
+  const output = await vite.build(baseConfig(site, config, logger));
+  return { output, warnings: texts("warn"), infos: texts("info") };
 };
 
 const createClient = (origin: string) => ({
