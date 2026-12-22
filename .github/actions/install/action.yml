@@ -1,0 +1,15 @@
+name: Install dependencies
+description: Install from package-lock.json with the selected Node.js version
+inputs:
+  node-version:
+    description: Node.js version to install
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+    - shell: bash
+      run: npm ci

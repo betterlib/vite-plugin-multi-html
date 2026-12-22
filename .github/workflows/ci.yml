@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main, "release/**"]
+
+permissions:
+  contents: read
+
+# The tests always run against the lowest and the latest supported Vite.
+jobs:
+  latest-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install
+        with:
+          node-version: latest
+      - run: npm run verify
+
+  lowest-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # tsdown needs a newer Node.js than the package does.
+      - uses: ./.github/actions/install
+        with:
+          node-version: "24"
+      - run: npm run build
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.12.0"
+      - run: npm test
+      - run: npm run test:package
