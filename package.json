@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-multi-html",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Put HTML files under Vite's root and they become pages. Multi-page HTML with variables, partials and clean URLs, no config needed.",
   "keywords": [
     "vite",
