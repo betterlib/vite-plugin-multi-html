@@ -11,6 +11,7 @@ const ASSET_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   img: ["src", "srcset"],
   input: ["src"],
   link: ["href", "imagesrcset"],
+  meta: ["content"],
   object: ["data"],
   script: ["src"],
   source: ["src", "srcset"],
@@ -19,6 +20,9 @@ const ASSET_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   video: ["src", "poster"],
 };
 
+/** Vite resolves the content of these `<meta>` names and properties only. */
+const ASSET_META =
+  /^(?:msapplication-(?:tileimage|config|(?:square70x70|square150x150|wide310x150|square310x310)logo)|twitter:image|og:(?:image(?::url|:secure_url)?|(?:audio|video)(?::secure_url)?))$/i;
 const ASSET_LINK =
   /\b(?:stylesheet|icon|apple-touch-icon|manifest|preload|modulepreload)\b/i;
 const RELATIVE_REFERENCE = /^(?![a-z][a-z\d+.-]*:|[/\\#?])/i;
@@ -58,6 +62,12 @@ export const rebaseAssetReferences = ({
     if (tag.kind !== "tag" || tag.closing) continue;
     if (!Object.hasOwn(ASSET_ATTRIBUTES, tag.name)) continue;
     if (attributeOf(tag, "vite-ignore") !== undefined) continue;
+    const isOtherMeta =
+      tag.name === "meta" &&
+      ![attributeOf(tag, "name"), attributeOf(tag, "property")].some((key) =>
+        ASSET_META.test(key?.trim() ?? "")
+      );
+    if (isOtherMeta) continue;
 
     // Vite leaves classic scripts to the browser, in dev as well as in the build.
     const isClassicScript =
